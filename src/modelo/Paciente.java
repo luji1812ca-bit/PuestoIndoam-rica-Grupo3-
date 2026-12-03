@@ -1,15 +1,18 @@
 package modelo;
 
-// extends indica que paciente  HEREDA todo de persona
+import excepciones.DniInvalidoException;
+import java.time.LocalDate;
+
 public class Paciente extends Persona {
+    private static int contadorHistoriaClinica = 1;
     private String numeroHistoriaClinica;
     private String tipoSeguro;
 
-    public Paciente(String dni, String nombre, int edad, String telefono, String numeroHistoriaClinica, String tipoSeguro) {
-        // super(...) llama al constructor del padre
-        super(dni,nombre, edad, telefono);
-        this.setNumeroHistoriaClinica(numeroHistoriaClinica);
-        this.setTipoSeguro(tipoSeguro);
+    public Paciente(String dni, String nombres, String apellidos, LocalDate fechaNacimiento, String telefono, String tipoSeguro) 
+            throws DniInvalidoException {
+        super(dni, nombres, apellidos, fechaNacimiento, telefono);
+        this.numeroHistoriaClinica = String.format("HC-%03d", contadorHistoriaClinica++);
+        setTipoSeguro(tipoSeguro);
         
     }
     public String getNumeroHistoriaClinica() {
