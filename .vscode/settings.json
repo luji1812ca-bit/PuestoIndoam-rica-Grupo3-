@@ -1,0 +1,11 @@
+{
+    "java.project.sourcePaths": [
+        "src",
+        "test"
+    ],
+    "java.test.config": {
+        "name": "myConfig",
+        "workingDirectory": "${workspaceFolder}"
+    },
+    "java.debug.settings.onBuildFailureProceed": true
+}

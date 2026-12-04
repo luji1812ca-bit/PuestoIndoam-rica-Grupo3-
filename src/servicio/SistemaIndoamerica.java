@@ -204,4 +204,13 @@ public class SistemaIndoamerica {
     public List<CitaMedica> getCitas() {
         return List.copyOf(citas);
     }
+
+    public static List<Integer> proyectarDemandaMensual(List<Integer> consumos, double porcentaje) {
+    List<Integer> proyeccion = new ArrayList<>();
+    for (Integer consumo : consumos) {
+        proyeccion.add((int) Math.round(consumo * (1 + porcentaje)));
+    }
+    return proyeccion;
+    }
+
 }
