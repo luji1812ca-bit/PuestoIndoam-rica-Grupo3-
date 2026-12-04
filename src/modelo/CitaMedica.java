@@ -14,7 +14,7 @@ public class CitaMedica {
     private LocalTime hora;
     private Paciente paciente;
     private ProfesionalSalud profesionalSalud;
-    private String diagnostico; // Nuevo atributo clínico para la atención médica
+    private String diagnostico;
     private List<DetalleReceta> detalleReceta;
 
     public CitaMedica(LocalDate fecha, String horaTexto, Paciente paciente, ProfesionalSalud profesionalSalud) {
@@ -23,7 +23,7 @@ public class CitaMedica {
         this.hora = LocalTime.parse(horaTexto);
         this.paciente = paciente;
         this.profesionalSalud = profesionalSalud;
-        this.diagnostico = "Pendiente de atención"; // Estado inicial por defecto
+        this.diagnostico = "Pendiente de atención";
         this.detalleReceta = new ArrayList<>();
     }
 
@@ -31,7 +31,7 @@ public class CitaMedica {
         this.detalleReceta.add(new DetalleReceta(medicamento, cantidad, "Indicado en consulta médica"));
     }
 
-    // Getters y Setters
+   
     public String getCodigoCita() { return codigoCita; }
     public LocalDate getFecha() { return fecha; }
     public LocalTime getHora() { return hora; }
