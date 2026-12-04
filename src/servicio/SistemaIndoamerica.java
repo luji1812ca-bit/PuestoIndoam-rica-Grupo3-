@@ -4,10 +4,12 @@ import excepciones.PacienteDuplicadoException;
 import excepciones.StockInsuficienteException;
 import modelo.Almacen;
 import modelo.CitaMedica;
+import modelo.DetalleReceta;
 import modelo.Medicamento;
 import modelo.Paciente;
 import modelo.ProfesionalSalud;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +19,6 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class SistemaIndoamerica {
-
     private final List<Paciente> pacientes;
     private final List<ProfesionalSalud> profesionales;
     private final List<CitaMedica> citas;
@@ -27,20 +28,17 @@ public class SistemaIndoamerica {
         this.pacientes = new ArrayList<>();
         this.profesionales = new ArrayList<>();
         this.citas = new ArrayList<>();
-        this.almacen = Almacen.getInstancia(); // Singleton del Tema 3
+        this.almacen = Almacen.getInstancia();
     }
     
-    // BLOQUE A: VALIDACIÓN CON REGEX (TEMA 1) Y EXCEPCIONES PROPIAS (TEMA 4.4)
-    
+    // VALIDACIONES Y REGISTROS    
     public void registrarPaciente(Paciente nuevoPaciente)
             throws DniInvalidoException, PacienteDuplicadoException {
 
-        // Gramática/Regex del Tema 1: exactamente 8 dígitos numéricos
         if (nuevoPaciente == null || !nuevoPaciente.getDni().matches("\\d{8}")) {
             throw new DniInvalidoException("DNI inválido: Debe tener exactamente 8 dígitos numéricos.");
         }
 
-        // Validación declarativa con Stream para evitar duplicados
         boolean existe = pacientes.stream()
                 .anyMatch(p -> p.getDni().equals(nuevoPaciente.getDni()));
 
@@ -59,10 +57,30 @@ public class SistemaIndoamerica {
         profesionales.add(profesional);
     }
 
-    public void registrarCita(CitaMedica cita) {
-        if (cita != null) {
-            citas.add(cita);
+    public void registrarCita(CitaMedica cita) throws IllegalArgumentException {
+        if (cita == null) {
+            throw new IllegalArgumentException("La cita no puede ser nula.");
         }
+
+        if (cita.getFecha().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("No se pueden registrar citas en fechas pasadas.");
+        }
+
+        boolean horarioOcupado = citas.stream().anyMatch(c ->
+            c.getFecha().equals(cita.getFecha()) &&
+            c.getHora().equals(cita.getHora()) &&
+            c.getProfesionalSalud().getDni().equals(cita.getProfesionalSalud().getDni())
+        );
+
+        if (horarioOcupado) {
+            throw new IllegalArgumentException(
+                "El profesional de salud " + cita.getProfesionalSalud().obtenerNombreCompleto() +
+                " ya cuenta con una cita agendada para el " + cita.getFechaFormateada() + 
+                " a las " + cita.getHoraFormateada() + ". Elija otro horario."
+            );
+        }
+
+        citas.add(cita);
     }
 
     public void dispensarMedicamentoEnCita(CitaMedica cita, Medicamento medicamento, int cantidad)
@@ -73,24 +91,12 @@ public class SistemaIndoamerica {
         if (cantidad <= 0) {
             throw new IllegalArgumentException("La cantidad a dispensar debe ser mayor que 0: " + cantidad);
         }
-        if (medicamento.getStockActual() < cantidad) {
-            throw new StockInsuficienteException(
-                    "Stock insuficiente de " + medicamento.getNombre()
-                    + ". Disponible: " + medicamento.getStockActual()
-                    + ", solicitado: " + cantidad);
-        }
 
-      
-        cita.agregarMedicamentoRecetado(medicamento, cantidad); // Composición del Tema 3
+        medicamento.descontarStock(cantidad);
+        cita.agregarMedicamentoRecetado(medicamento, cantidad);
     }
 
-        // BLOQUE B: FUNCIONES PURAS E INMUTABILIDAD (TEMA 4.1)
-    
-    /*- Función PURA (estilo Inmutables.java del Tema 4):
-     * - No modifica la lista original 'consumosActuales' (evita alias).
-     * - Crea una lista nueva y devuelve una copia inmutable con List.copyOf().
-     * - No imprime en consola ni depende de variables externas mutables.*/
-
+    // FUNCIONES PURAS E INMUTABILIDAD
     public static List<Integer> proyectarDemandaMensual(List<Integer> consumosActuales, double porcentajeAumento) {
         List<Integer> proyeccion = new ArrayList<>();
         for (int consumo : consumosActuales) {
@@ -100,8 +106,6 @@ public class SistemaIndoamerica {
         return List.copyOf(proyeccion);
     }
 
-    // Función PURA determinista para clasificar el nivel de alerta de un medicamento.
-     
     public static String evaluarNivelAlertaStock(int stockActual, int stockMinimo) {
         if (stockActual <= 0) {
             return "AGOTADO";
@@ -115,10 +119,7 @@ public class SistemaIndoamerica {
         return "ÓPTIMO";
     }
 
-        // BLOQUE C: FUNCIONES DE ORDEN SUPERIOR Y LAMBDAS (TEMA 4.2)
-    /* Orden superior 1: recibe un Predicate<Paciente> (criterio dinámico).
-     * Permite filtrar por seguro, edad, etc., sin escribir múltiples bucles.*/
-     
+    // FUNCIONES DE ORDEN SUPERIOR Y LAMBDAS
     public List<Paciente> filtrarPacientesPorCriterio(Predicate<Paciente> criterio) {
         if (criterio == null) {
             throw new IllegalArgumentException("El criterio de filtrado no puede ser nulo.");
@@ -132,9 +133,6 @@ public class SistemaIndoamerica {
         return List.copyOf(resultado);
     }
 
-    /* Orden superior 2: recibe una Function<Medicamento, String> para formatear
-     * reportes distintos con un mismo recorrido.*/
-    
     public List<String> generarReporteMedicamentos(Function<Medicamento, String> formato) {
         List<String> reporte = new ArrayList<>();
         for (Medicamento m : almacen.getMedicamentos()) {
@@ -143,55 +141,44 @@ public class SistemaIndoamerica {
         return List.copyOf(reporte);
     }
 
-    // BLOQUE D: STREAMS DECLARATIVOS: filter, map, reduce, collect (TEMA 4.3)
-    // 1. FILTER + MAP + toList(): nombres de medicamentos en stock crítico
-
+    // STREAMS DECLARATIVOS
     public List<String> obtenerNombresStockCritico() {
         return almacen.getMedicamentos().stream()
                 .filter(m -> m.getStockActual() <= m.getStockMinimo())
-                .map(m -> m.getNombre())
+                .map(Medicamento::getNombre)
                 .toList();
     }
-
-    // 2. FILTER + MAP + toList(): resúmenes enmascarados de pacientes por tipo de seguro (ej. "SIS")
 
     public List<String> listarResumenesPorSeguro(String tipoSeguro) {
-        final String seguroBuscado = tipoSeguro.trim(); // effectively final para la lambda
+        final String seguroBuscado = tipoSeguro.trim();
         return pacientes.stream()
                 .filter(p -> p.getTipoSeguro().equalsIgnoreCase(seguroBuscado))
-                .map(p -> p.mostrarResumen())
+                .map(Paciente::mostrarResumen)
                 .toList();
     }
-
-    // 3. MAP + REDUCE: total global de unidades dispensadas en todas las citas
 
     public int calcularTotalUnidadesDispensadas() {
         return citas.stream()
                 .flatMap(c -> c.getDetalleReceta().stream())
-                .map(d -> d.getCantidadEntregada())
-                .reduce(0, (acc, cantidad) -> acc + cantidad);
+                .mapToInt(DetalleReceta::getCantidad)
+                .sum();
     }
-
-    // 4. COLLECT a SET: especialidades médicas únicas registradas sin repetidos
 
     public Set<String> obtenerEspecialidadesUnicas() {
         return profesionales.stream()
-                .map(prof -> prof.getEspecialidad())
+                .map(ProfesionalSalud::getEspecialidad)
                 .collect(Collectors.toSet());
     }
-
-    // 5. COLLECT a MAP: diccionario código -> stockActual para consulta directa O(1)
 
     public Map<String, Integer> obtenerMapaStockPorCodigo() {
         return almacen.getMedicamentos().stream()
                 .collect(Collectors.toMap(
-                        m -> m.getCodigo(),
-                        m -> m.getStockActual()
+                        Medicamento::getCodigo,
+                        Medicamento::getStockActual
                 ));
     }
 
-    // GETTERS DEFENSIVOS (Copias inmutables para proteger las listas internas)
-
+    // GETTERS DEFENSIVOS
     public List<Paciente> getPacientes() {
         return List.copyOf(pacientes);
     }
