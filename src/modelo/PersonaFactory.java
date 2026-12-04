@@ -1,24 +1,21 @@
 package modelo;
 
-// Patrón Factory: centraliza la creación de Paciente y ProfesionalSalud según el tipo solicitado.
+import excepciones.DniInvalidoException;
+import java.time.LocalDate;
+
 public class PersonaFactory {
 
-    // "static" permite llamar a PersonaFactory.crearPersona(...) sin instanciar la fábrica.
-    // Devuelve el tipo base (Persona), pero por dentro construye un Paciente o un ProfesionalSalud.
-    public static Persona crearPersona(String tipo, String dni, String nombre, int edad, String telefono) {
+   public static Persona crearPersona(String tipo, String dni, String nombres,
+                                       String apellidos, LocalDate fechaNacimiento,
+                                       String telefono) throws DniInvalidoException {
         if (tipo == null || tipo.trim().isEmpty()) {
-            throw new IllegalArgumentException("El tipo de persona no puede estar vacío.");
+            throw new IllegalArgumentException("Debe indicar el tipo de persona (PACIENTE o PROFESIONAL).");
         }
 
-        // toLowerCase() convierte el texto a minúsculas para que el switch no falle por mayúsculas.
-        switch (tipo.trim().toLowerCase()) {
-            case "profesional":
-                return new ProfesionalSalud(dni, nombre, edad, telefono, "Medicina General", "Por asignar");
-            case "paciente":
-                return new Paciente(dni, nombre, edad, telefono, "HC-PENDIENTE", "SIS");
-            default:
-                throw new IllegalArgumentException("Tipo de persona desconocido: " + tipo);
-        }
+        return switch (tipo.trim().toUpperCase()) {
+            case "PACIENTE" -> new Paciente(dni, nombres, apellidos, fechaNacimiento, telefono, "SIS");
+            case "PROFESIONAL" -> new ProfesionalSalud(dni, nombres, apellidos, fechaNacimiento, telefono, "Medicina General", "CMP-PENDIENTE");
+            default -> throw new IllegalArgumentException("Tipo de persona no reconocido: " + tipo);
+        };
     }
 }
- 
