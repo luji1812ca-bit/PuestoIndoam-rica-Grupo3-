@@ -1,17 +1,28 @@
 package modelo;
 
+import excepciones.DniInvalidoException;
+import java.time.LocalDate;
+
 public class ProfesionalSalud extends Persona {
 
     private String especialidad;
     private String colegiatura;
 
-    public ProfesionalSalud(String dni, String nombre, int edad, String telefono, String especialidad, String colegiatura) {
-        super(dni, nombre, edad, telefono);
-        this.setEspecialidad(especialidad);
-        this.setColegiatura(colegiatura);
+    public ProfesionalSalud(String dni, String nombres, String apellidos,
+                            LocalDate fechaNacimiento, String telefono,
+                            String especialidad, String colegiatura) throws DniInvalidoException {
+        super(dni, nombres, apellidos, fechaNacimiento, telefono);
+        setEspecialidad(especialidad);
+        setColegiatura(colegiatura);
     }
     public String getEspecialidad() {
         return especialidad;
+    }
+    public void setEspecialidad(String especialidad) {
+        if (especialidad == null || especialidad.trim().isEmpty()) {
+            throw new IllegalArgumentException("La especialidad no puede estar vacía");
+        }
+        this.especialidad = especialidad.trim();
     }
     public void setColegiatura(String colegiatura) {
         if (colegiatura == null || colegiatura.trim().isEmpty()) {
@@ -23,13 +34,6 @@ public class ProfesionalSalud extends Persona {
     public String getColegiatura() {
         
         return colegiatura;
-    }
-
-    public void setEspecialidad(String especialidad) {
-        if (especialidad == null || especialidad.trim().isEmpty()) {
-            throw new IllegalArgumentException("La especialidad no puede estar vacía");
-        }
-        this.especialidad = especialidad.trim();
     }
 
     @Override
