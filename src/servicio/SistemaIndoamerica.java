@@ -1,4 +1,5 @@
 package servicio;
+
 import excepciones.DniInvalidoException;
 import excepciones.PacienteDuplicadoException;
 import excepciones.StockInsuficienteException;
@@ -12,13 +13,13 @@ import modelo.ProfesionalSalud;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public class SistemaIndoamerica {
+
     private final List<Paciente> pacientes;
     private final List<ProfesionalSalud> profesionales;
     private final List<CitaMedica> citas;
@@ -30,19 +31,15 @@ public class SistemaIndoamerica {
         this.citas = new ArrayList<>();
         this.almacen = Almacen.getInstancia();
     }
-    
-    // VALIDACIONES Y REGISTROS    
+
     public void registrarPaciente(Paciente nuevoPaciente)
             throws DniInvalidoException, PacienteDuplicadoException {
-
-        if (nuevoPaciente == null || !nuevoPaciente.getDni().matches("\\d{8}")) {
+        if (nuevoPaciente == null) {
             throw new DniInvalidoException("DNI inválido: Debe tener exactamente 8 dígitos numéricos.");
         }
+        ValidadorDatos.validarDni(nuevoPaciente.getDni());
 
-        boolean existe = pacientes.stream()
-                .anyMatch(p -> p.getDni().equals(nuevoPaciente.getDni()));
-
-        if (existe) {
+        if (existePacienteConDni(nuevoPaciente.getDni())) {
             throw new PacienteDuplicadoException(
                     "El paciente con DNI " + nuevoPaciente.obtenerDniEnmascarado() + " ya está registrado.");
         }
@@ -51,32 +48,38 @@ public class SistemaIndoamerica {
     }
 
     public void registrarProfesional(ProfesionalSalud profesional) throws DniInvalidoException {
-        if (profesional == null || !profesional.getDni().matches("\\d{8}")) {
+        if (profesional == null) {
             throw new DniInvalidoException("DNI inválido para el profesional de salud.");
         }
+        ValidadorDatos.validarDni(profesional.getDni());
+
+        if (existeProfesionalConDni(profesional.getDni())) {
+            throw new IllegalArgumentException(
+                    "Ya existe un profesional registrado con DNI " + profesional.obtenerDniEnmascarado() + ".");
+        }
+
         profesionales.add(profesional);
     }
 
-    public void registrarCita(CitaMedica cita) throws IllegalArgumentException {
+    public void registrarCita(CitaMedica cita) {
         if (cita == null) {
             throw new IllegalArgumentException("La cita no puede ser nula.");
         }
-
         if (cita.getFecha().isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("No se pueden registrar citas en fechas pasadas.");
         }
 
         boolean horarioOcupado = citas.stream().anyMatch(c ->
-            c.getFecha().equals(cita.getFecha()) &&
-            c.getHora().equals(cita.getHora()) &&
-            c.getProfesionalSalud().getDni().equals(cita.getProfesionalSalud().getDni())
+                c.getFecha().equals(cita.getFecha()) &&
+                c.getHora().equals(cita.getHora()) &&
+                c.getProfesionalSalud().getDni().equals(cita.getProfesionalSalud().getDni())
         );
 
         if (horarioOcupado) {
             throw new IllegalArgumentException(
-                "El profesional de salud " + cita.getProfesionalSalud().obtenerNombreCompleto() +
-                " ya cuenta con una cita agendada para el " + cita.getFechaFormateada() + 
-                " a las " + cita.getHoraFormateada() + ". Elija otro horario."
+                    "El profesional de salud " + cita.getProfesionalSalud().obtenerNombreCompleto() +
+                    " ya cuenta con una cita agendada para el " + cita.getFechaFormateada() +
+                    " a las " + cita.getHoraFormateada() + ". Elija otro horario."
             );
         }
 
@@ -96,52 +99,71 @@ public class SistemaIndoamerica {
         cita.agregarMedicamentoRecetado(medicamento, cantidad);
     }
 
-    // FUNCIONES PURAS E INMUTABILIDAD
-    public static List<Integer> proyectarDemandaMensual(List<Integer> consumosActuales, double porcentajeAumento) {
-        List<Integer> proyeccion = new ArrayList<>();
-        for (int consumo : consumosActuales) {
-            int estimado = (int) Math.ceil(consumo * (1 + porcentajeAumento));
-            proyeccion.add(estimado);
-        }
-        return List.copyOf(proyeccion);
+
+    public Paciente buscarPacientePorDni(String dni) {
+        if (dni == null) return null;
+        return pacientes.stream()
+                .filter(p -> p.getDni().equals(dni.trim()))
+                .findFirst()
+                .orElse(null);
     }
 
+    public boolean existePacienteConDni(String dni) {
+        return buscarPacientePorDni(dni) != null;
+    }
+
+    public boolean existeProfesionalConDni(String dni) {
+        if (dni == null) return false;
+        return profesionales.stream().anyMatch(p -> p.getDni().equals(dni.trim()));
+    }
+
+    public List<CitaMedica> buscarCitasPorFecha(LocalDate fecha) {
+        return citas.stream()
+                .filter(c -> c.getFecha().equals(fecha))
+                .toList();
+    }
+
+    public List<CitaMedica> buscarCitasPorDniPaciente(String dni) {
+        if (dni == null) return List.of();
+        return citas.stream()
+                .filter(c -> c.getPaciente().getDni().equals(dni.trim()))
+                .toList();
+    }
+
+    public List<CitaMedica> buscarAgendaProfesional(String dniProfesional, LocalDate fecha) {
+        return citas.stream()
+                .filter(c -> c.getProfesionalSalud().getDni().equals(dniProfesional)
+                        && c.getFecha().equals(fecha))
+                .toList();
+    }
+
+
     public static String evaluarNivelAlertaStock(int stockActual, int stockMinimo) {
-        if (stockActual <= 0) {
-            return "AGOTADO";
-        }
-        if (stockActual <= stockMinimo) {
-            return "CRÍTICO";
-        }
-        if (stockActual <= stockMinimo * 1.5) {
-            return "PREVENTIVO";
-        }
+        if (stockActual <= 0) return "AGOTADO";
+        if (stockActual <= stockMinimo) return "CRÍTICO";
+        if (stockActual <= stockMinimo * 1.5) return "PREVENTIVO";
         return "ÓPTIMO";
     }
 
-    // FUNCIONES DE ORDEN SUPERIOR Y LAMBDAS
+
     public List<Paciente> filtrarPacientesPorCriterio(Predicate<Paciente> criterio) {
         if (criterio == null) {
             throw new IllegalArgumentException("El criterio de filtrado no puede ser nulo.");
         }
-        List<Paciente> resultado = new ArrayList<>();
-        for (Paciente p : pacientes) {
-            if (criterio.test(p)) {
-                resultado.add(p);
-            }
-        }
-        return List.copyOf(resultado);
+        return pacientes.stream()
+                .filter(criterio)
+                .toList();
     }
 
     public List<String> generarReporteMedicamentos(Function<Medicamento, String> formato) {
-        List<String> reporte = new ArrayList<>();
-        for (Medicamento m : almacen.getMedicamentos()) {
-            reporte.add(formato.apply(m));
+        if (formato == null) {
+            throw new IllegalArgumentException("La función de formato no puede ser nula.");
         }
-        return List.copyOf(reporte);
+        return almacen.getMedicamentos().stream()
+                .map(formato)
+                .toList();
     }
 
-    // STREAMS DECLARATIVOS
     public List<String> obtenerNombresStockCritico() {
         return almacen.getMedicamentos().stream()
                 .filter(m -> m.getStockActual() <= m.getStockMinimo())
@@ -170,15 +192,7 @@ public class SistemaIndoamerica {
                 .collect(Collectors.toSet());
     }
 
-    public Map<String, Integer> obtenerMapaStockPorCodigo() {
-        return almacen.getMedicamentos().stream()
-                .collect(Collectors.toMap(
-                        Medicamento::getCodigo,
-                        Medicamento::getStockActual
-                ));
-    }
 
-    // GETTERS DEFENSIVOS
     public List<Paciente> getPacientes() {
         return List.copyOf(pacientes);
     }
