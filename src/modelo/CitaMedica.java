@@ -28,10 +28,23 @@ public class CitaMedica {
     }
 
     public void agregarMedicamentoRecetado(Medicamento medicamento, int cantidad) {
-        this.detalleReceta.add(new DetalleReceta(medicamento, cantidad, "Indicado en consulta médica"));
+        agregarMedicamentoRecetado(medicamento, cantidad, "Indicado en consulta médica");
     }
 
-   
+    public void agregarMedicamentoRecetado(Medicamento medicamento, int cantidad, String indicacion) {
+        if (medicamento == null) throw new IllegalArgumentException("Seleccione un medicamento.");
+        if (buscarDetalleReceta(medicamento) != null) {
+            throw new IllegalArgumentException("Este medicamento ya figura en la receta de esta cita.");
+        }
+        detalleReceta.add(new DetalleReceta(medicamento, cantidad, indicacion));
+    }
+
+    public DetalleReceta buscarDetalleReceta(Medicamento medicamento) {
+        return detalleReceta.stream()
+                .filter(d -> d.getMedicamento().getCodigo().equals(medicamento.getCodigo()))
+                .findFirst().orElse(null);
+    }
+
     public String getCodigoCita() { return codigoCita; }
     public LocalDate getFecha() { return fecha; }
     public LocalTime getHora() { return hora; }

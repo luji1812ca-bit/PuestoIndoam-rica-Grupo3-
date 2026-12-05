@@ -86,19 +86,47 @@ public class SistemaIndoamerica {
         citas.add(cita);
     }
 
-    public void dispensarMedicamentoEnCita(CitaMedica cita, Medicamento medicamento, int cantidad)
-            throws StockInsuficienteException {
-        if (cita == null || medicamento == null) {
-            throw new IllegalArgumentException("La cita y el medicamento son obligatorios.");
+    // El médico prescribe; esta operación no modifica existencias.
+    public void recetarMedicamentoEnCita(CitaMedica cita, Medicamento medicamento,
+                                       int cantidad, String indicacion) {
+        validarCitaYMedicamento(cita, medicamento);
+        if ("Pendiente de atención".equals(cita.getDiagnostico())) {
+            throw new IllegalArgumentException("Registre primero el diagnóstico de la cita.");
         }
-        if (cantidad <= 0) {
-            throw new IllegalArgumentException("La cantidad a dispensar debe ser mayor que 0: " + cantidad);
-        }
-
-        medicamento.descontarStock(cantidad);
-        cita.agregarMedicamentoRecetado(medicamento, cantidad);
+        cita.agregarMedicamentoRecetado(medicamento, cantidad,
+                ValidadorDatos.validarTextoObligatorio(indicacion, "Ingrese una indicación médica."));
     }
 
+    // Farmacia consulta únicamente las líneas que aún tienen unidades pendientes.
+    public List<DetalleReceta> buscarRecetasPendientes(CitaMedica cita) {
+        if (cita == null || !citas.contains(cita)) {
+            throw new IllegalArgumentException("Seleccione una cita registrada.");
+        }
+        return cita.getDetalleReceta().stream()
+                .filter(d -> d.getCantidadPendiente() > 0).toList();
+    }
+
+    // Todas las validaciones se realizan antes de descontar stock.
+    public void dispensarMedicamentoEnCita(CitaMedica cita, Medicamento medicamento, int cantidad)
+            throws StockInsuficienteException {
+        validarCitaYMedicamento(cita, medicamento);
+        DetalleReceta detalle = cita.buscarDetalleReceta(medicamento);
+        if (detalle == null) throw new IllegalArgumentException("El medicamento no está recetado en esta cita.");
+        if (cantidad <= 0 || cantidad > detalle.getCantidadPendiente()) {
+            throw new IllegalArgumentException("Cantidad inválida. Pendiente de entregar: " + detalle.getCantidadPendiente());
+        }
+        medicamento.descontarStock(cantidad);
+        detalle.registrarEntrega(cantidad);
+    }
+
+    private void validarCitaYMedicamento(CitaMedica cita, Medicamento medicamento) {
+        if (cita == null || !citas.contains(cita)) {
+            throw new IllegalArgumentException("Seleccione una cita registrada.");
+        }
+        if (medicamento == null || !almacen.getMedicamentos().contains(medicamento)) {
+            throw new IllegalArgumentException("Seleccione un medicamento del inventario.");
+        }
+    }
 
     public Paciente buscarPacientePorDni(String dni) {
         if (dni == null) return null;
@@ -182,7 +210,7 @@ public class SistemaIndoamerica {
     public int calcularTotalUnidadesDispensadas() {
         return citas.stream()
                 .flatMap(c -> c.getDetalleReceta().stream())
-                .mapToInt(DetalleReceta::getCantidad)
+                .mapToInt(DetalleReceta::getCantidadEntregada)
                 .sum();
     }
 
@@ -204,13 +232,4 @@ public class SistemaIndoamerica {
     public List<CitaMedica> getCitas() {
         return List.copyOf(citas);
     }
-
-    public static List<Integer> proyectarDemandaMensual(List<Integer> consumos, double porcentaje) {
-    List<Integer> proyeccion = new ArrayList<>();
-    for (Integer consumo : consumos) {
-        proyeccion.add((int) Math.round(consumo * (1 + porcentaje)));
-    }
-    return proyeccion;
-    }
-
 }
