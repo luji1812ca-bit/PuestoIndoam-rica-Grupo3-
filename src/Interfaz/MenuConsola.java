@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
-public class Consola {
+public class MenuConsola {
 
     private static final Scanner scanner = new Scanner(System.in);
     private static final SistemaIndoamerica sistema = new SistemaIndoamerica();
