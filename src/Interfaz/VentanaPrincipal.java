@@ -106,7 +106,7 @@ public class VentanaPrincipal extends JFrame {
                 ("TODOS".equals(tipo) || p.getTipoSeguro().equalsIgnoreCase(tipo))
                 && p.getEdad() >= edadDesde && p.getEdad() <= edadHasta && (p.obtenerNombreCompleto().toLowerCase().contains(texto)
                 || p.getNumeroHistoriaClinica().toLowerCase().contains(texto)));
-        pacientes.setRowCount(0);
+                pacientes.setRowCount(0);
         for (Paciente p : lista) pacientes.addRow(new Object[]{p.getNumeroHistoriaClinica(),
                 p.obtenerDniEnmascarado(), p.obtenerNombreCompleto(), p.getEdad(), p.getTipoSeguro()});
     }
