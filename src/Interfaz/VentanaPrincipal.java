@@ -512,7 +512,7 @@ public class VentanaPrincipal extends JFrame {
     private void informar(String mensaje) { JOptionPane.showMessageDialog(this, mensaje); }
     private static String hoy() { return LocalDate.now().format(ValidadorDatos.FORMATO_FECHA_SALIDA); }
 
-    public static void main(String[] args) {.
+    public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> new VentanaPrincipal().setVisible(true));
     }
 }
