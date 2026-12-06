@@ -1,3 +1,5 @@
+package Interfaz;
+
 import excepciones.DniInvalidoException;
 import excepciones.PacienteDuplicadoException;
 import excepciones.StockInsuficienteException;
@@ -106,7 +108,7 @@ public class MenuConsola {
             System.out.println("[AVISO DE VALIDACIÓN]: " + e.getMessage());
         }
     }
-  
+
     // OPCIÓN 2: REGISTRO DE PROFESIONAL DE SALUD
 
     private static void registrarProfesionalUI() {
@@ -270,7 +272,7 @@ public class MenuConsola {
     }
 
     // OPCIÓN 5: ATENDER CITA (DIAGNÓSTICO Y RECETA CLÍNICA)
-  
+
     private static void registrarAtencionMedicaUI() {
         System.out.println("\n--- ATENCIÓN MÉDICA Y RECETA CLÍNICA (escriba 'salir' para cancelar) ---");
         List<CitaMedica> citas = sistema.getCitas();
@@ -382,6 +384,10 @@ public class MenuConsola {
         Medicamento med = almacen.buscarPorCodigo(codigo);
         if (med == null) throw new IllegalArgumentException("Medicamento no encontrado.");
         int cantidad = leerEnteroPositivo("Cantidad a recetar: ");
+        if (cantidad > med.getStockActual()) {
+            System.out.println("[AVISO] La cantidad supera el stock disponible: " + med.getStockActual() + " unidades.");
+            if (!leerConfirmacionSiNo("¿Desea continuar con la receta? (si/no): ")) return;
+        }
         String indicacion = leerTextoObligatorio("Indicación médica: ", "Ingrese una indicación.");
         sistema.recetarMedicamentoEnCita(cita, med, cantidad, indicacion);
         System.out.println("Receta registrada. Pendiente de despacho en farmacia.");
@@ -401,7 +407,7 @@ public class MenuConsola {
     }
 
     // OPCIÓN 8: DIRECTORIO DE PACIENTES, PERSONAL E INVENTARIO (CON STREAMS)
- 
+
     private static void mostrarDirectorioEInventarioUI() {
         int subOpcion;
         do {
@@ -433,7 +439,7 @@ public class MenuConsola {
         System.out.println("\n--- PADRÓN DE PACIENTES ---");
         System.out.println("1. Ver todos");
         System.out.println("2. Filtrar por tipo de seguro (SIS / Particular)");
-        System.out.println("3. Filtrar por edad mínima");
+        System.out.println("3. Filtrar por rango de edad");
         int filtro = leerEnteroEnRango("Seleccione vista: ", 1, 3);
 
         switch (filtro) {
@@ -449,9 +455,11 @@ public class MenuConsola {
                 resultados.forEach(r -> System.out.println("  * " + r));
             }
             case 3 -> {
-                int edadMin = leerEnteroNoNegativo("Edad mínima a consultar (ej. 60): ", "La edad no puede ser negativa.");
-                List<Paciente> filtrados = sistema.filtrarPacientesPorCriterio(p -> p.getEdad() >= edadMin);
-                System.out.println("\nPacientes de " + edadMin + " años a más (" + filtrados.size() + "):");
+                int edadMin = leerEnteroEnRango("Edad desde: ", 0, 120);
+                int edadMax = leerEnteroEnRango("Edad hasta: ", edadMin, 120);
+                List<Paciente> filtrados = sistema.filtrarPacientesPorCriterio(p ->
+                        p.getEdad() >= edadMin && p.getEdad() <= edadMax);
+                System.out.println("\nPacientes entre " + edadMin + " y " + edadMax + " años (" + filtrados.size() + "):");
                 filtrados.forEach(p -> System.out.println("  * " + p.obtenerNombreCompleto()
                         + " | DNI: " + p.obtenerDniEnmascarado()
                         + " | Edad: " + p.obtenerEdadDetallada()));
@@ -525,9 +533,9 @@ public class MenuConsola {
         System.out.println("  * Total unidades dispensadas   : " + sistema.calcularTotalUnidadesDispensadas());
     }
 
-   
+
     // LECTORES DE CONSOLA (DELEGAN TODA VALIDACIÓN A ValidadorDatos)
-    
+
     private static String leerEntrada(String mensaje) {
         System.out.print(mensaje);
         String entrada = scanner.nextLine().trim();

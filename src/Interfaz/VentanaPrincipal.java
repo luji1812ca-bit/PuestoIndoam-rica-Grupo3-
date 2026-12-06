@@ -1,3 +1,5 @@
+package Interfaz;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
@@ -19,7 +21,7 @@ public class VentanaPrincipal extends JFrame {
 
     public VentanaPrincipal() {
         DatosIniciales.cargar(sistema, almacen);
-        setTitle("Puesto de Salud Indoamérica - Sistema de gestión");
+        setTitle("Puesto de Salud Indoamérica - Versión integrada (edad y stock)");
         setSize(1050, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
@@ -50,6 +52,7 @@ public class VentanaPrincipal extends JFrame {
     private final JComboBox<String> seguro = new JComboBox<>(new String[]{"SIS", "Particular"});
     private final JComboBox<String> filtroSeguro = new JComboBox<>(new String[]{"TODOS", "SIS", "Particular"});
     private final JTextField edadMinima = new JTextField("0", 4);
+    private final JTextField edadMaxima = new JTextField("120", 4);
     private final JTextField buscarPaciente = new JTextField(12);
     private final DefaultTableModel pacientes = tablaModelo("Historia clínica", "DNI", "Paciente", "Edad", "Seguro");
 
@@ -61,7 +64,8 @@ public class VentanaPrincipal extends JFrame {
         JPanel superior = new JPanel(new BorderLayout());
         superior.add(formulario, BorderLayout.CENTER);
         superior.add(botones(boton("Registrar paciente", () -> registrarPaciente())), BorderLayout.SOUTH);
-        JPanel filtros = botones(new JLabel("Seguro:"), filtroSeguro, new JLabel("Edad mínima:"), edadMinima,
+        JPanel filtros = botones(new JLabel("Seguro:"), filtroSeguro, new JLabel("Edad desde:"), edadMinima,
+                new JLabel("Hasta:"), edadMaxima,
                 new JLabel("Nombre / HC:"), buscarPaciente, boton("Filtrar", () -> listarPacientes()),
                 boton("Historial por DNI", () -> mostrarHistorial()));
         filtroSeguro.addActionListener(e -> ejecutar(() -> listarPacientes()));
@@ -79,6 +83,7 @@ public class VentanaPrincipal extends JFrame {
         sistema.registrarPaciente(paciente);
         limpiar(dni, nombres, apellidos, nacimiento, telefono);
         edadMinima.setText("0");
+        edadMaxima.setText("120");
         buscarPaciente.setText("");
         filtroSeguro.setSelectedItem("TODOS");
         listarPacientes();
@@ -86,14 +91,20 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void listarPacientes() {
-        int edad = entero(edadMinima.getText());
-        if (edad < 0) throw new IllegalArgumentException("La edad mínima no puede ser negativa.");
+        int edadDesde = entero(edadMinima.getText());
+        int edadHasta = entero(edadMaxima.getText());
+        if (edadDesde < 0 || edadDesde > 120 || edadHasta < 0 || edadHasta > 120) {
+            throw new IllegalArgumentException("Las edades deben estar entre 0 y 120 años.");
+        }
+        if (edadDesde > edadHasta) {
+            throw new IllegalArgumentException("La edad desde no puede superar la edad hasta.");
+        }
         String tipo = (String) filtroSeguro.getSelectedItem();
         String texto = buscarPaciente.getText().trim().toLowerCase();
         // Función de orden superior existente: la interfaz entrega el criterio.
         List<Paciente> lista = sistema.filtrarPacientesPorCriterio(p ->
                 ("TODOS".equals(tipo) || p.getTipoSeguro().equalsIgnoreCase(tipo))
-                && p.getEdad() >= edad && (p.obtenerNombreCompleto().toLowerCase().contains(texto)
+                && p.getEdad() >= edadDesde && p.getEdad() <= edadHasta && (p.obtenerNombreCompleto().toLowerCase().contains(texto)
                 || p.getNumeroHistoriaClinica().toLowerCase().contains(texto)));
         pacientes.setRowCount(0);
         for (Paciente p : lista) pacientes.addRow(new Object[]{p.getNumeroHistoriaClinica(),
@@ -206,6 +217,7 @@ public class VentanaPrincipal extends JFrame {
     }
 
     // 4. ATENCIÓN MÉDICA: consulta de citas y registro del diagnóstico.
+
     private final DefaultTableModel atenciones = tablaModelo("Código", "Fecha", "Hora", "DNI",
             "Paciente", "Profesional", "Diagnóstico");
     private final JTable tablaAtenciones = new JTable(atenciones);
@@ -214,7 +226,7 @@ public class VentanaPrincipal extends JFrame {
     private List<CitaMedica> atencionesVisibles = List.of();
 
     private JPanel crearPanelAtencion() {
-        // Formulario de consulta: diagnóstico a la izquierda y acciones a la derecha.
+      
         JPanel form = new JPanel(new BorderLayout(10, 8));
         form.setBorder(BorderFactory.createTitledBorder("Seleccione una cita y escriba el diagnóstico"));
         JPanel campos = new JPanel(new BorderLayout(8, 0));
@@ -239,7 +251,7 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void listarAtenciones() {
-        // Se reutiliza el filtro de fechas de la capa de servicio.
+     
         atencionesVisibles = fechaAtencion.getText().isBlank() ? sistema.getCitas()
                 : sistema.buscarCitasPorFecha(ValidadorDatos.parsearFecha(fechaAtencion.getText()));
         atenciones.setRowCount(0);
@@ -261,11 +273,11 @@ public class VentanaPrincipal extends JFrame {
         CitaMedica cita = citaSeleccionadaAtencion();
         String diagnostico = ValidadorDatos.validarTextoObligatorio(
                 diagnosticoAtencion.getText(), "El diagnóstico es obligatorio.");
-        // Actualizamos la misma cita creada desde el módulo de programación.
+       
         cita.setDiagnostico(diagnostico);
         diagnosticoAtencion.setText("");
         listarAtenciones();
-        // Conserva la selección para generar la receta médica.
+       
         int fila = atencionesVisibles.indexOf(cita);
         if (fila >= 0) tablaAtenciones.setRowSelectionInterval(fila, fila);
         informar("Atención registrada para la cita " + cita.getCodigoCita());
@@ -277,7 +289,17 @@ public class VentanaPrincipal extends JFrame {
         List<Medicamento> lista = almacen.getMedicamentos();
         if (lista.isEmpty()) throw new IllegalArgumentException("No hay medicamentos registrados.");
         JComboBox<String> opciones = new JComboBox<>();
-        for (Medicamento m : lista) opciones.addItem(m.getNombre());
+        for (Medicamento m : lista) {
+            opciones.addItem(m.getNombre() + " — Stock: " + m.getStockActual());
+        }
+        JLabel stockDisponible = new JLabel(lista.get(0).getStockActual() + " unidades");
+        // Evento: muestra las existencias del medicamento seleccionado.
+        opciones.addActionListener(e -> {
+            int indice = opciones.getSelectedIndex();
+            if (indice >= 0) {
+                stockDisponible.setText(lista.get(indice).getStockActual() + " unidades");
+            }
+        });
         JTextField cantidad = new JTextField("1");
         JTextField indicacion = new JTextField();
         JTextArea receta = new JTextArea(resumenReceta(cita), 5, 45);
@@ -285,11 +307,21 @@ public class VentanaPrincipal extends JFrame {
         JPanel dialogo = new JPanel(new BorderLayout(5, 5));
         dialogo.add(new JScrollPane(receta), BorderLayout.NORTH);
         dialogo.add(formulario("Nueva prescripción", "Medicamento", opciones,
+                "Stock disponible", stockDisponible,
                 "Cantidad", cantidad, "Indicación", indicacion), BorderLayout.CENTER);
         if (JOptionPane.showConfirmDialog(this, dialogo, "Receta - " + cita.getCodigoCita(),
                 JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
-        sistema.recetarMedicamentoEnCita(cita, lista.get(opciones.getSelectedIndex()),
-                entero(cantidad.getText()), indicacion.getText());
+        Medicamento seleccionado = lista.get(opciones.getSelectedIndex());
+        int unidades = entero(cantidad.getText());
+        // Advertencia informativa: recetar no reserva ni descuenta existencias.
+        if (unidades > seleccionado.getStockActual()) {
+            int respuesta = JOptionPane.showConfirmDialog(this,
+                    "La cantidad recetada supera el stock disponible ("
+                    + seleccionado.getStockActual() + " unidades).\n¿Desea continuar con la receta?",
+                    "Stock insuficiente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (respuesta != JOptionPane.YES_OPTION) return;
+        }
+        sistema.recetarMedicamentoEnCita(cita, seleccionado, unidades, indicacion.getText());
         informar("Medicamento recetado. Pendiente de despacho en Farmacia.");
     }
 
@@ -400,7 +432,7 @@ public class VentanaPrincipal extends JFrame {
                 + "\n\nINVENTARIO DE FARMACIA\n" + String.join("\n", inventario));
     }
 
-    // Utilidades gráficas: evitan repetir la creación de botones, formularios y diálogos.
+
     @FunctionalInterface
     private interface Accion {
         void ejecutar() throws DniInvalidoException, PacienteDuplicadoException, StockInsuficienteException;
@@ -415,7 +447,7 @@ public class VentanaPrincipal extends JFrame {
 
     private JButton boton(String texto, Accion accion) {
         JButton boton = new JButton(texto);
-        // Listener: al hacer clic, se ejecuta la acción asociada.
+     
         boton.addActionListener(e -> ejecutar(accion));
         return boton;
     }
@@ -480,8 +512,7 @@ public class VentanaPrincipal extends JFrame {
     private void informar(String mensaje) { JOptionPane.showMessageDialog(this, mensaje); }
     private static String hoy() { return LocalDate.now().format(ValidadorDatos.FORMATO_FECHA_SALIDA); }
 
-    public static void main(String[] args) {
-        // Swing crea y modifica sus componentes en el hilo de eventos.
+    public static void main(String[] args) {.
         SwingUtilities.invokeLater(() -> new VentanaPrincipal().setVisible(true));
     }
 }
