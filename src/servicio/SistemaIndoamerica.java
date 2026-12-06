@@ -172,7 +172,14 @@ public class SistemaIndoamerica {
         if (stockActual <= stockMinimo * 1.5) return "PREVENTIVO";
         return "ÓPTIMO";
     }
-
+    public static List<Integer> proyectarDemandaMensual(List<Integer> consumos, double porcentajeCrecimiento) {
+        if (consumos == null) {
+            throw new IllegalArgumentException("La lista de consumos no puede ser nula.");
+        }
+        return consumos.stream()
+                .map(c -> (int) Math.round(c * (1 + porcentajeCrecimiento)))
+                .toList();
+    }
 
     public List<Paciente> filtrarPacientesPorCriterio(Predicate<Paciente> criterio) {
         if (criterio == null) {
