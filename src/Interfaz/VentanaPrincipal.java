@@ -21,12 +21,12 @@ public class VentanaPrincipal extends JFrame {
 
     public VentanaPrincipal() {
         DatosIniciales.cargar(sistema, almacen);
-        setTitle("Puesto de Salud Indoamérica - Versión integrada (edad y stock)");
+        setTitle("Puesto de Salud Indoamérica");
         setSize(1050, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JLabel titulo = new JLabel("  PUESTO DE SALUD INDOAMÉRICA  |  Datos ficticios para demostración");
+        JLabel titulo = new JLabel("  PUESTO DE SALUD INDOAMÉRICA ");
         titulo.setOpaque(true);
         titulo.setBackground(new Color(22, 78, 99));
         titulo.setForeground(Color.WHITE);
